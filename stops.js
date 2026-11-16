@@ -67,6 +67,16 @@
   // ...and only within a short window: with hours between the neighbours the person may
   // really have gone there and back (real data had 4–16 h gaps doing exactly that).
   const OUTLIER_MAX_SPAN_MS = 60 * 60 * 1000;
+  // ...unless getting there or coming back would need an impossible speed. Straight-line
+  // km/h; streets in São Paulo add 30–40 %, so 40 km/h is ~55 km/h of real driving. Seen
+  // on 16/11: 12 km out and back in 16 min after a 75 min gap. Real trips in the history
+  // that went out and back over more than 1 h did it at 10 km/h or less.
+  const OUTLIER_MAX_SPEED_KMH = 40;
+
+  function speedKmh(a, b) {
+    const hours = (new Date(b.fix_time) - new Date(a.fix_time)) / 3600e3;
+    return hours > 0 ? distanceM(a, b) / 1000 / hours : Infinity;
+  }
 
   // positions: ordered by fix_time, the whole period (a misreading at 23:59 is judged
   // against the fix after midnight). Each fix is judged against the original
@@ -78,11 +88,14 @@
       const prev = positions[i - 1];
       const next = positions[i + 1];
       let outlier = false;
-      if (prev && next && new Date(next.fix_time) - new Date(prev.fix_time) <= OUTLIER_MAX_SPAN_MS) {
+      if (prev && next) {
         const out = distanceM(prev, p);
         const back = distanceM(p, next);
-        outlier = out > OUTLIER_MIN_JUMP_M && back > OUTLIER_MIN_JUMP_M
+        const outAndBack = out > OUTLIER_MIN_JUMP_M && back > OUTLIER_MIN_JUMP_M
           && distanceM(prev, next) < OUTLIER_RETURN_RATIO * Math.min(out, back);
+        outlier = outAndBack && (
+          new Date(next.fix_time) - new Date(prev.fix_time) <= OUTLIER_MAX_SPAN_MS
+          || Math.max(speedKmh(prev, p), speedKmh(p, next)) > OUTLIER_MAX_SPEED_KMH);
       }
       (outlier ? outliers : kept).push(p);
     });

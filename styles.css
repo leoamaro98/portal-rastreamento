@@ -448,3 +448,5 @@ input:read-only { background: var(--bg); color: var(--muted); }
   background: #2f5fb3; color: #fff; border-radius: 50%;
   font: 600 13px/1 system-ui, sans-serif; border: 2px solid #fff;
 }
+.customer-tooltip { line-height: 1.4; }
+.customer-tooltip strong { display: block; }

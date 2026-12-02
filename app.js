@@ -204,7 +204,7 @@ async function loadCustomers() {
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data, error } = await db
       .from('customers')
-      .select('erp_code, trade_name, legal_name, street, street_number, district, city, state, postal_code, sales_rep_name, last_order_on, latitude, longitude, geocode_level')
+      .select('erp_code, trade_name, legal_name, street, street_number, district, city, state, postal_code, sales_rep_name, last_order_on, last_sale_on, sales_12m, latitude, longitude, geocode_level')
       .not('latitude', 'is', null)
       .order('erp_code')
       .range(offset, offset + PAGE_SIZE - 1);
@@ -315,13 +315,31 @@ function customerAddress(c) {
   return [street, c.district, `${c.city} - ${c.state}`, c.postal_code].filter(Boolean).join(' · ');
 }
 
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const dateBr = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
+
+// Shown on hover: who it is and how much it buys (net invoiced sales, from the ERP).
+function customerSalesLines(c) {
+  return [
+    `Última venda: ${dateBr(c.last_sale_on)}`,
+    `Vendas 12 meses: ${brl.format(Number(c.sales_12m) || 0)}`,
+  ];
+}
+
+function customerTooltip(c) {
+  return el('div', { className: 'customer-tooltip' },
+    el('strong', {}, c.trade_name || c.legal_name || c.erp_code),
+    ...customerSalesLines(c).map((line) => el('div', {}, line)),
+  );
+}
+
 function customerPopup(c) {
-  const lastOrder = c.last_order_on ? c.last_order_on.split('-').reverse().join('/') : '—';
   return el('div', { className: 'popup' },
     el('strong', {}, c.trade_name || c.legal_name || c.erp_code),
     c.legal_name && c.legal_name !== c.trade_name ? el('div', { className: 'muted' }, c.legal_name) : null,
     el('div', {}, customerAddress(c)),
-    el('div', {}, `Vendedor: ${c.sales_rep_name || '—'} · Último pedido: ${lastOrder}`),
+    el('div', {}, customerSalesLines(c).join(' · ')),
+    el('div', {}, `Vendedor: ${c.sales_rep_name || '—'} · Último pedido: ${dateBr(c.last_order_on)}`),
     el('div', { className: 'muted' }, `${CUSTOMER_LEVEL[c.geocode_level] || ''} · Código ${c.erp_code}`),
     el('a', {
       href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(customerAddress(c))}`,
@@ -394,7 +412,7 @@ async function showCustomers() {
       title: c.trade_name || c.erp_code,
     })
       // An element, not a string: Leaflet puts strings in as HTML, and names come from the ERP.
-      .bindTooltip(el('span', {}, c.trade_name || c.erp_code), { direction: 'top', offset: [0, -12] })
+      .bindTooltip(customerTooltip(c), { direction: 'top', offset: [0, -12] })
       .bindPopup(() => customerPopup(c));
   });
   state.customersLayer.addLayers(markers);

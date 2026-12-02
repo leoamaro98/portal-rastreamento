@@ -144,7 +144,11 @@ const pct = (part, whole) => (whole ? `${Math.round((100 * part) / whole)}%` : '
 function renderVisitSummary() {
   const body = $('visits-summary-body');
   body.replaceChildren();
-  const rows = [...visitsState.results].sort((a, b) => deviceName(a.device).localeCompare(deviceName(b.device), 'pt-BR'));
+  // Most visits first, so the summary reads as a ranking; the bar is relative to the top.
+  const total = (r) => r.summary.visits + r.summary.quick;
+  const rows = [...visitsState.results].sort((a, b) => total(b) - total(a)
+    || deviceName(a.device).localeCompare(deviceName(b.device), 'pt-BR'));
+  const top = Math.max(1, ...rows.map(total));
   for (const r of rows) {
     const s = r.summary;
     const name = el('button', { type: 'button', className: 'link-button' }, deviceName(r.device));
@@ -155,8 +159,7 @@ function renderVisitSummary() {
     const noRep = !r.repCodes.length;
     body.append(el('tr', {},
       el('td', {}, name, noRep ? el('span', { className: 'muted' }, ' · sem código no ERP') : null),
-      el('td', { className: 'num' }, String(s.visits)),
-      el('td', { className: 'num muted' }, String(s.quick)),
+      el('td', { className: 'visit-count' }, visitBar(s, top)),
       el('td', { className: 'num' }, String(s.customers)),
       el('td', { className: 'num', title: `${s.portfolioVisited} de ${s.portfolio} clientes da carteira` },
         `${s.portfolioVisited} de ${s.portfolio} (${pct(s.portfolioVisited, s.portfolio)})`),
@@ -164,6 +167,31 @@ function renderVisitSummary() {
       el('td', { className: 'num', title: 'Pedidos do vendedor feitos no dia de uma visita ao cliente ou até 7 dias depois' },
         `${s.ordersAfterVisit} (${pct(s.ordersAfterVisit, s.orders)}) · ${brl.format(s.ordersAfterVisitTotal)}`)));
   }
+  const sum = (k) => rows.reduce((n, r) => n + r.summary[k], 0);
+  const all = {
+    visits: sum('visits'), quick: sum('quick'), orders: sum('orders'), ordersTotal: sum('ordersTotal'),
+    ordersAfterVisit: sum('ordersAfterVisit'), ordersAfterVisitTotal: sum('ordersAfterVisitTotal'),
+  };
+  body.append(el('tr', { className: 'total-row' },
+    el('td', {}, 'Total'),
+    el('td', { className: 'visit-count' }, el('span', { className: 'visit-count-text' },
+      `${all.visits + all.quick} · ${all.visits} confirmadas, ${all.quick} rápidas`)),
+    el('td', { className: 'num' }, String(new Set(rows.flatMap((r) => r.visits.map((v) => v.customer.erp_code))).size)),
+    el('td', {}),
+    el('td', { className: 'num' }, `${all.orders} · ${brl.format(all.ordersTotal)}`),
+    el('td', { className: 'num' },
+      `${all.ordersAfterVisit} (${pct(all.ordersAfterVisit, all.orders)}) · ${brl.format(all.ordersAfterVisitTotal)}`)));
+}
+
+// Total visits as a bar: solid for confirmed, light for quick ones.
+function visitBar(s, top) {
+  const n = s.visits + s.quick;
+  return el('div', { className: 'visit-bar-cell', title: `${s.visits} confirmadas e ${s.quick} rápidas` },
+    el('strong', { className: 'visit-count-n' }, String(n)),
+    el('span', { className: 'visit-bar' },
+      el('span', { className: 'confirmed', style: `width:${(100 * s.visits) / top}%` }),
+      el('span', { className: 'quick', style: `width:${(100 * s.quick) / top}%` })),
+    el('span', { className: 'visit-count-text' }, `${s.visits} conf. · ${s.quick} ráp.`));
 }
 
 function filteredVisits() {

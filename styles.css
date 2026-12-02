@@ -518,3 +518,12 @@ input:read-only { background: var(--bg); color: var(--muted); }
 #visits-portfolio { margin-top: 14px; font-size: 14px; }
 .visits-portfolio-table td.num, .visits-portfolio-table th.num { text-align: right; }
 .visits-portfolio-table tr.unvisited td:first-child { font-weight: 600; }
+.visits-summary td.visit-count { min-width: 220px; }
+.visit-bar-cell { display: grid; grid-template-columns: 2.5em 1fr; align-items: center; gap: 2px 8px; }
+.visit-count-n { font-size: 15px; text-align: right; }
+.visit-bar { display: flex; height: 10px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.visit-bar .confirmed { background: #2f5fb3; }
+.visit-bar .quick { background: #a9c0e8; }
+.visit-bar-cell .visit-count-text { grid-column: 2; }
+.visit-count-text { color: var(--muted); font-size: 12px; }
+.visits-summary .total-row td { font-weight: 600; border-top: 2px solid var(--border); }

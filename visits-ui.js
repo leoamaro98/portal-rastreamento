@@ -79,7 +79,7 @@ async function loadOrders(fromDay, toDay) {
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data, error } = await db
       .from('customer_orders')
-      .select('order_no, customer_code, rep_code, rep_name, ordered_on, kind, status, total')
+      .select('order_no, customer_code, rep_code, rep_name, ordered_on, kind, status')
       .gte('ordered_on', fromDay)
       .lte('ordered_on', toDay)
       .order('erp_id')
@@ -163,14 +163,13 @@ function renderVisitSummary() {
       el('td', { className: 'num' }, String(s.customers)),
       el('td', { className: 'num', title: `${s.portfolioVisited} de ${s.portfolio} clientes da carteira` },
         `${s.portfolioVisited} de ${s.portfolio} (${pct(s.portfolioVisited, s.portfolio)})`),
-      el('td', { className: 'num' }, `${s.orders} · ${brl.format(s.ordersTotal)}`),
+      el('td', { className: 'num' }, String(s.orders)),
       el('td', { className: 'num', title: 'Pedidos do vendedor feitos no dia de uma visita ao cliente ou até 7 dias depois' },
-        `${s.ordersAfterVisit} (${pct(s.ordersAfterVisit, s.orders)}) · ${brl.format(s.ordersAfterVisitTotal)}`)));
+        `${s.ordersAfterVisit} (${pct(s.ordersAfterVisit, s.orders)})`)));
   }
   const sum = (k) => rows.reduce((n, r) => n + r.summary[k], 0);
   const all = {
-    visits: sum('visits'), quick: sum('quick'), orders: sum('orders'), ordersTotal: sum('ordersTotal'),
-    ordersAfterVisit: sum('ordersAfterVisit'), ordersAfterVisitTotal: sum('ordersAfterVisitTotal'),
+    visits: sum('visits'), quick: sum('quick'), orders: sum('orders'), ordersAfterVisit: sum('ordersAfterVisit'),
   };
   body.append(el('tr', { className: 'total-row' },
     el('td', {}, 'Total'),
@@ -178,9 +177,8 @@ function renderVisitSummary() {
       `${all.visits + all.quick} · ${all.visits} confirmadas, ${all.quick} rápidas`)),
     el('td', { className: 'num' }, String(new Set(rows.flatMap((r) => r.visits.map((v) => v.customer.erp_code))).size)),
     el('td', {}),
-    el('td', { className: 'num' }, `${all.orders} · ${brl.format(all.ordersTotal)}`),
-    el('td', { className: 'num' },
-      `${all.ordersAfterVisit} (${pct(all.ordersAfterVisit, all.orders)}) · ${brl.format(all.ordersAfterVisitTotal)}`)));
+    el('td', { className: 'num' }, String(all.orders)),
+    el('td', { className: 'num' }, `${all.ordersAfterVisit} (${pct(all.ordersAfterVisit, all.orders)})`)));
 }
 
 // Total visits as a bar: solid for confirmed, light for quick ones.
@@ -233,14 +231,13 @@ function visitOutcome(v) {
   const sales = v.orders.filter((o) => o.kind === 'pedido');
   const until = dateBr(addDays(v.day, window.Visits.RULES.windowDays));
   if (sales.length) {
-    const total = sales.reduce((s, o) => s + Number(o.total || 0), 0);
     const first = sales[0];
     const days = daysBetween(v.day, first.ordered_on) - 1;
     const when = days === 0 ? 'no mesmo dia' : `${days} dia${days > 1 ? 's' : ''} depois`;
     const who = first.rep_name ? ` · por ${first.rep_name}` : '';
     const text = sales.length === 1
-      ? `Pedido nº ${first.order_no} ${when} · ${brl.format(total)}${who}`
-      : `${sales.length} pedidos até ${until} · ${brl.format(total)} (o primeiro ${when}${who})`;
+      ? `Pedido nº ${first.order_no} ${when}${who}`
+      : `${sales.length} pedidos até ${until} (o primeiro ${when}${who})`;
     return el('p', { className: 'visit-outcome ok' }, text);
   }
   const others = v.orders.map((o) => `${ORDER_KIND_LABEL[o.kind]} nº ${o.order_no}`);
@@ -273,8 +270,8 @@ function renderVisitItem(v) {
     el('div', { className: 'row-actions' }, map));
 }
 
-// The salesperson's portfolio: who was visited in the period and who was not, biggest
-// customers (12-month sales) first among the unvisited.
+// The salesperson's portfolio: who was visited in the period and who was not, the most
+// recent buyers (last order) first among the unvisited. No billing figures (04/12/2026).
 function renderPortfolio() {
   const wrap = $('visits-portfolio');
   const device = $('visits-device').value;
@@ -294,7 +291,8 @@ function renderPortfolio() {
   const portfolio = visitsState.customers
     .filter((c) => reps.has(c.sales_rep_code))
     .map((c) => ({ c, visits: visitsBy.get(c.erp_code) || [], orders: ordersBy.get(c.erp_code) || [] }))
-    .sort((a, b) => (a.visits.length > 0) - (b.visits.length > 0) || Number(b.c.sales_12m) - Number(a.c.sales_12m));
+    .sort((a, b) => (a.visits.length > 0) - (b.visits.length > 0)
+      || (b.c.last_order_on || '').localeCompare(a.c.last_order_on || ''));
   if (!portfolio.length) {
     wrap.replaceChildren(el('p', { className: 'muted alerts-empty' },
       r.repCodes.length ? 'Nenhum cliente no mapa com este vendedor no ERP.' : 'Este celular não está ligado a um código de vendedor do ERP.'));
@@ -302,25 +300,22 @@ function renderPortfolio() {
   }
   const unvisited = portfolio.filter((p) => !p.visits.length).length;
   const rows = portfolio.map(({ c, visits, orders }) => {
-    const total = orders.reduce((s, o) => s + Number(o.total || 0), 0);
     const located = window.Visits.RULES.levels.includes(c.geocode_level);
     return el('tr', { className: visits.length ? '' : 'unvisited' },
       el('td', {}, c.trade_name || c.legal_name || c.erp_code),
       el('td', {}, [c.district, c.city].filter(Boolean).join(', ')),
-      el('td', { className: 'num' }, brl.format(Number(c.sales_12m || 0))),
-      el('td', { className: 'num' }, dateBr(c.last_sale_on)),
+      el('td', { className: 'num' }, dateBr(c.last_order_on)),
       el('td', { className: 'num' }, visits.length
         ? `${visits.length} (última ${dateBr(visits[visits.length - 1].day)})`
         : el('span', { title: located ? '' : 'Endereço localizado só pela cidade: a visita não pode ser reconhecida' },
           located ? 'Nenhuma' : 'Nenhuma · endereço aproximado')),
-      el('td', { className: 'num' }, orders.length ? `${orders.length} · ${brl.format(total)}` : '—'));
+      el('td', { className: 'num' }, orders.length ? String(orders.length) : '—'));
   });
   wrap.replaceChildren(
     el('p', { className: 'muted' }, `${unvisited} de ${portfolio.length} clientes da carteira sem visita no período.`),
     el('div', { className: 'table-wrap' }, el('table', { className: 'admin-table visits-portfolio-table' },
       el('thead', {}, el('tr', {},
-        el('th', {}, 'Cliente'), el('th', {}, 'Bairro, cidade'), el('th', { className: 'num' }, 'Vendas 12 meses'),
-        el('th', { className: 'num' }, 'Última venda'), el('th', { className: 'num' }, 'Visitas no período'),
+        el('th', {}, 'Cliente'), el('th', {}, 'Bairro, cidade'), el('th', { className: 'num' }, 'Último pedido'), el('th', { className: 'num' }, 'Visitas no período'),
         el('th', { className: 'num' }, 'Pedidos no período'))),
       el('tbody', {}, ...rows))));
 }

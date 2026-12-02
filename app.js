@@ -30,6 +30,8 @@ const state = {
   activeStop: null,
   rangeClipped: false, // the chosen period was cut to MAX_RANGE_DAYS
   showOutliers: false, // draw the misreadings that splitOutliers hid
+  customersLayer: null, // ERP customers; stays on the map while people are browsed
+  customersControl: null,
 };
 
 // ---------- formatting ----------
@@ -196,6 +198,22 @@ async function loadRange(deviceId, fromDay, toDay) {
   }
 }
 
+// Active ERP customers with a geocoded address (filled by scripts/import-customers.js).
+async function loadCustomers() {
+  const rows = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await db
+      .from('customers')
+      .select('erp_code, trade_name, legal_name, street, street_number, district, city, state, postal_code, sales_rep_name, last_order_on, latitude, longitude, geocode_level')
+      .not('latitude', 'is', null)
+      .order('erp_code')
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < PAGE_SIZE) return rows;
+  }
+}
+
 // ---------- period (De / Até) ----------
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -278,6 +296,88 @@ function popupContent(d, p, label) {
       rel: 'noopener',
     }, 'Abrir no Google Maps'),
   );
+}
+
+// ---------- customers ----------
+
+const CUSTOMER_COLOR = '#2f5fb3';
+const CUSTOMERS_PREF = 'portal.showCustomers';
+// How close the pin is to the real address; OpenStreetMap rarely has building numbers in
+// Brazil, so "rua" is the usual case and is drawn as precise.
+const CUSTOMER_LEVEL = {
+  numero: 'Posição no número do endereço',
+  rua: 'Posição na rua (número não localizado)',
+  cep: 'Posição aproximada pelo CEP',
+  cidade: 'Endereço não localizado: posição no centro da cidade',
+};
+
+function customerAddress(c) {
+  const street = [c.street, c.street_number].filter(Boolean).join(', ');
+  return [street, c.district, `${c.city} - ${c.state}`, c.postal_code].filter(Boolean).join(' · ');
+}
+
+function customerPopup(c) {
+  const lastOrder = c.last_order_on ? c.last_order_on.split('-').reverse().join('/') : '—';
+  return el('div', { className: 'popup' },
+    el('strong', {}, c.trade_name || c.legal_name || c.erp_code),
+    c.legal_name && c.legal_name !== c.trade_name ? el('div', { className: 'muted' }, c.legal_name) : null,
+    el('div', {}, customerAddress(c)),
+    el('div', {}, `Vendedor: ${c.sales_rep_name || '—'} · Último pedido: ${lastOrder}`),
+    el('div', { className: 'muted' }, `${CUSTOMER_LEVEL[c.geocode_level] || ''} · Código ${c.erp_code}`),
+    el('a', {
+      href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(customerAddress(c))}`,
+      target: '_blank',
+      rel: 'noopener',
+    }, 'Abrir endereço no Google Maps'),
+  );
+}
+
+function readCustomersPref() {
+  try { return localStorage.getItem(CUSTOMERS_PREF) !== 'off'; } catch { return true; }
+}
+
+function saveCustomersPref(show) {
+  try { localStorage.setItem(CUSTOMERS_PREF, show ? 'on' : 'off'); } catch { /* private mode */ }
+}
+
+function setupCustomersLayer() {
+  // Canvas draws ~1000 small circles without one DOM node each.
+  state.customersLayer = L.layerGroup();
+  state.customersRenderer = L.canvas({ padding: 0.5 });
+  state.customersControl = L.control.layers(null, null, { collapsed: false, position: 'topright' }).addTo(state.map);
+  state.map.on('overlayadd', (e) => { if (e.layer === state.customersLayer) saveCustomersPref(true); });
+  state.map.on('overlayremove', (e) => { if (e.layer === state.customersLayer) saveCustomersPref(false); });
+}
+
+async function showCustomers() {
+  let customers;
+  try {
+    customers = await loadCustomers();
+  } catch (err) {
+    console.error('clientes:', err);
+    return; // the tracking itself keeps working without the customers layer
+  }
+  state.customersLayer.clearLayers();
+  for (const c of customers) {
+    const precise = c.geocode_level === 'numero' || c.geocode_level === 'rua';
+    L.circleMarker([c.latitude, c.longitude], {
+      renderer: state.customersRenderer,
+      radius: 5,
+      color: '#ffffff',
+      weight: 1,
+      fillColor: CUSTOMER_COLOR,
+      fillOpacity: precise ? 0.9 : 0.4,
+    })
+      // An element, not a string: Leaflet puts strings in as HTML, and names come from the ERP.
+      .bindTooltip(el('span', {}, c.trade_name || c.erp_code), { direction: 'top', offset: [0, -4] })
+      .bindPopup(() => customerPopup(c))
+      .addTo(state.customersLayer);
+  }
+  state.customersControl.removeLayer(state.customersLayer);
+  if (!customers.length) return;
+  state.customersControl.addOverlay(state.customersLayer,
+    `<span class="customers-swatch"></span>Clientes ativos (${customers.length})`);
+  if (readCustomersPref()) state.customersLayer.addTo(state.map);
 }
 
 function clearMap() {
@@ -754,6 +854,7 @@ async function startApp(session) {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       referrerPolicy: 'strict-origin-when-cross-origin',
     }).addTo(state.map);
+    setupCustomersLayer();
   }
   // The map container was hidden until now; Leaflet needs to measure it again.
   setTimeout(() => state.map.invalidateSize(), 0);
@@ -779,6 +880,7 @@ async function startApp(session) {
   } catch (err) {
     showError(err);
   }
+  showCustomers();
   clearInterval(state.refreshTimer);
   state.refreshTimer = setInterval(refresh, REFRESH_MS);
 }

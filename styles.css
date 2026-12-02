@@ -417,3 +417,11 @@ input:read-only { background: var(--bg); color: var(--muted); }
   .topbar { flex-wrap: wrap; gap: 8px; }
   .topbar-right { gap: 12px; flex-wrap: wrap; }
 }
+
+/* Customers layer toggle (Leaflet layers control). */
+.leaflet-control-layers-expanded { padding: 6px 10px; font-size: 13px; }
+.customers-swatch {
+  display: inline-block; width: 10px; height: 10px; margin: 0 6px 0 2px;
+  border-radius: 50%; background: #2f5fb3; border: 1px solid #fff; box-shadow: 0 0 0 1px #2f5fb3;
+  vertical-align: -1px;
+}

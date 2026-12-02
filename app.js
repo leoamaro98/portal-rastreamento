@@ -30,6 +30,8 @@ const state = {
   activeStop: null,
   rangeClipped: false, // the chosen period was cut to MAX_RANGE_DAYS
   showOutliers: false, // draw the misreadings that splitOutliers hid
+  focusAt: null,       // instant to highlight after the next day draw (from an alert)
+  userEmail: null,
   customersLayer: null, // ERP customers; stays on the map while people are browsed
   customersControl: null,
 };
@@ -572,6 +574,8 @@ async function drawDay(d, { keepView = false } = {}) {
   selectStop(keepActive, { pan: false });
   if (state.showOutliers) drawOutliers(d, outliers);
   if (!keepView) fit(stops.map((s) => [s.latitude, s.longitude]));
+  if (!keepView && state.focusAt) focusTime(stops, state.focusAt);
+  state.focusAt = null;
   renderOutliersToggle(outliers.length);
 
   const km = Math.round(days.reduce((sum, x) => sum + window.Stops.totalDistanceM(x.stops), 0) / 1000);
@@ -586,6 +590,22 @@ async function drawDay(d, { keepView = false } = {}) {
     const withData = days.filter((x) => x.stops.length).length;
     setSummary(`${withData} de ${days.length} dias com posições · ${stops.length} ${stops.length === 1 ? 'local' : 'locais'} · ~${km} km em linha reta${note}`);
   }
+}
+
+// Opened from an alert: highlight the stop that covers that instant (or the closest).
+function focusTime(stops, isoTime) {
+  if (!stops.length) return;
+  const t = new Date(isoTime).getTime();
+  let best = 0;
+  let bestGap = Infinity;
+  stops.forEach((s, i) => {
+    const from = new Date(s.from).getTime();
+    const to = new Date(s.to).getTime();
+    const gap = t < from ? from - t : t > to ? t - to : 0;
+    if (gap < bestGap) { best = i; bestGap = gap; }
+  });
+  selectStop(best, { pan: false, scroll: true });
+  state.map.setView([stops[best].latitude, stops[best].longitude], 16);
 }
 
 // Hidden misreadings, drawn only on request: small hollow grey dots, outside the
@@ -778,23 +798,56 @@ function formatAddress(a) {
   return [street, area].filter(Boolean).join(' · ');
 }
 
-function lookupAddress(lat, lng) {
-  const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
-  const hit = cachedAddress(key);
+// What kind of place OpenStreetMap says a point is, in plain words; null for streets,
+// houses and anything without a useful label.
+const PLACE_KINDS = {
+  'tourism/hotel': 'hotel', 'tourism/guest_house': 'pousada', 'tourism/motel': 'motel',
+  'tourism/hostel': 'hostel', 'tourism/apartment': 'apart-hotel',
+  'amenity/restaurant': 'restaurante', 'amenity/fast_food': 'lanchonete', 'amenity/cafe': 'café',
+  'amenity/bar': 'bar', 'amenity/pub': 'bar', 'amenity/fuel': 'posto de combustível',
+  'amenity/bank': 'banco', 'amenity/hospital': 'hospital', 'amenity/clinic': 'clínica',
+  'amenity/doctors': 'consultório', 'amenity/dentist': 'dentista', 'amenity/parking': 'estacionamento',
+  'amenity/place_of_worship': 'igreja', 'amenity/school': 'escola', 'amenity/university': 'faculdade',
+  'shop/supermarket': 'supermercado', 'shop/mall': 'shopping', 'shop/bakery': 'padaria',
+  'shop/hardware': 'loja de materiais', 'shop/doityourself': 'loja de materiais',
+  'leisure/fitness_centre': 'academia', 'leisure/park': 'parque',
+};
+
+function placeKind(json) {
+  const key = `${json.category}/${json.type}`;
+  if (PLACE_KINDS[key]) return PLACE_KINDS[key];
+  if (json.category === 'aeroway') return 'aeroporto';
+  if (json.category === 'shop') return 'loja';
+  return null;
+}
+
+// { text, name, kind } for a point; cached per browser and queued (1 request/s).
+function lookupPlace(lat, lng) {
+  const key = `place:${lat.toFixed(4)},${lng.toFixed(4)}`;
+  const parse = (raw) => (raw ? JSON.parse(raw) : null);
+  const hit = parse(cachedAddress(key));
   if (hit) return Promise.resolve(hit);
   const job = geocodeQueue.then(async () => {
-    const again = cachedAddress(key);
+    const again = parse(cachedAddress(key));
     if (again) return again;
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=pt-BR&lat=${lat}&lon=${lng}`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
-    const text = formatAddress(json.address || {}) || json.display_name || '';
-    if (text) rememberAddress(key, text);
-    return text;
+    const place = {
+      text: formatAddress(json.address || {}) || json.display_name || '',
+      name: json.name || null,
+      kind: placeKind(json),
+    };
+    if (place.text) rememberAddress(key, JSON.stringify(place));
+    return place;
   });
   geocodeQueue = job.then(() => sleep(GEOCODE_GAP_MS), () => sleep(GEOCODE_GAP_MS));
   return job;
+}
+
+function lookupAddress(lat, lng) {
+  return lookupPlace(lat, lng).then((p) => p.text);
 }
 
 async function fillAddress(span, stop) {
@@ -931,6 +984,8 @@ async function startApp(session) {
       : `O usuário ${session.user.email} ainda não tem acesso. Peça a liberação a um administrador do portal.`;
     return;
   }
+  state.userEmail = session.user.email.toLowerCase();
+  $('alerts-toggle').hidden = false;
   if (access.name) $('user-email').textContent = access.name;
   $('user-email').title = session.user.email;
   $('admin-toggle').hidden = !access.admin;
@@ -949,7 +1004,9 @@ async function startApp(session) {
 function showLogin() {
   clearInterval(state.refreshTimer);
   $('admin-toggle').hidden = true;
+  $('alerts-toggle').hidden = true;
   if (!$('admin').hidden) openAdmin(false);
+  if (!$('alerts').hidden) openAlerts(false);
   $('app').hidden = true;
   $('login').hidden = false;
 }

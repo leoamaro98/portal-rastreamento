@@ -19,6 +19,7 @@ function adminStatus(text, isError = false) {
 }
 
 function openAdmin(open) {
+  if (open && !$('alerts').hidden) openAlerts(false);
   $('app').classList.toggle('admin-open', open);
   $('admin').hidden = !open;
   $('admin-toggle').setAttribute('aria-pressed', String(open));

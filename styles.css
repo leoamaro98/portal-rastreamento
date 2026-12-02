@@ -454,3 +454,47 @@ input:read-only { background: var(--bg); color: var(--muted); }
 .customers-swatch.no-sale { background: #e8590c; box-shadow: 0 0 0 1px #e8590c; }
 .customer-pin.no-sale { background: #e8590c; }
 .customer-pin.no-sale.approx { background: #fde6d6; color: #e8590c; border-color: #e8590c; }
+
+/* ---------- Alerts ---------- */
+.app.alerts-open .sidebar,
+.app.alerts-open .main { display: none; }
+.alerts-period { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.alerts-period button { padding: 6px 14px; }
+.alerts-filters { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-bottom: 12px; font-size: 14px; }
+.alerts-filters label { display: flex; gap: 6px; align-items: center; }
+.alerts-filters .check input { width: 16px; height: 16px; }
+.alerts-summary th.num, .alerts-summary td.num { text-align: center; }
+.alerts-summary th { white-space: normal; min-width: 72px; vertical-align: bottom; }
+.alerts-list { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 8px; }
+.alerts-day {
+  margin-top: 14px; padding-bottom: 4px; border-bottom: 1px solid var(--border);
+  font-size: 14px; font-weight: 600; text-transform: capitalize;
+}
+.alerts-day:first-child { margin-top: 0; }
+.alerts-empty { padding: 12px 0; }
+.alert-item {
+  display: grid; gap: 4px; padding: 12px 14px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  font-size: 14px;
+}
+/* Severity is carried by the pill; high ones also get a faint tint so they stand out. */
+.alert-item.sev-alta { background: #fffafa; border-color: #f3d6d3; }
+.alert-item.justified { opacity: 0.75; }
+.alert-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.alert-detail { margin: 0; }
+.alert-where { color: var(--muted); font-size: 13px; }
+.alert-where:empty { display: none; }
+.alert-item .row-actions { justify-content: flex-start; margin-top: 2px; }
+.pill.sev-alta { background: var(--danger-bg); color: var(--danger); }
+.pill.sev-media { background: #fdf3e1; color: #8a5a06; }
+.place-kind {
+  display: inline-block; padding: 0 6px; border-radius: 4px; margin-right: 2px;
+  background: var(--bg); color: var(--text); font-size: 12px; font-weight: 600;
+}
+.place-kind.lodging { background: #fdf3e1; color: #8a5a06; }
+.alert-review { font-size: 13px; color: var(--muted); }
+.alert-review q { color: var(--text); }
+.justify-form { display: grid; gap: 8px; margin-top: 6px; }
+.justify-form label { display: grid; gap: 4px; font-size: 13px; }
+.justify-form textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; resize: vertical; }
+.justify-form .form-actions { display: flex; gap: 8px; }

@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="logo-ruffino.svg">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
-  <link rel="stylesheet" href="styles.css?v=145cf94">
+  <link rel="stylesheet" href="styles.css?v=02f9c55">
 </head>
 <body>
   <section id="login" class="login" hidden>
@@ -37,6 +37,7 @@
       </span>
       <span class="topbar-right">
         <span id="collector-status" class="collector-status" role="status"></span>
+        <button id="alerts-toggle" class="secondary admin-toggle" type="button" hidden>Alertas</button>
         <button id="admin-toggle" class="secondary admin-toggle" type="button" hidden>Administração</button>
         <span id="user-email" class="muted"></span>
         <button id="logout" class="link-button" type="button">Sair</button>
@@ -92,6 +93,43 @@
       </div>
     </section>
 
+    <section id="alerts" class="admin alerts" hidden aria-labelledby="alerts-title">
+      <div class="admin-head">
+        <h2 id="alerts-title">Alertas de desvio</h2>
+        <form id="alerts-period" class="alerts-period">
+          <label class="range-field">De <input id="alerts-from" type="date"></label>
+          <label class="range-field">Até <input id="alerts-to" type="date"></label>
+          <button id="alerts-refresh" type="submit">Atualizar</button>
+        </form>
+      </div>
+      <p class="muted admin-intro">Horário comercial: segunda a sexta, 8h–12h e 13h30–18h, sem feriados.
+        A casa de cada vendedor é o lugar onde o celular passa a maioria das noites (identificada
+        automaticamente). Paradas na sede não geram alerta. Os alertas são calculados a partir das
+        posições: nada é apagado, e cada um pode ser justificado.</p>
+
+      <div class="alerts-filters">
+        <label>Vendedor <select id="alerts-device"><option value="">Todos</option></select></label>
+        <label>Tipo <select id="alerts-kind"><option value="">Todos</option></select></label>
+        <label>Gravidade
+          <select id="alerts-severity">
+            <option value="alta,media">Alta e média</option>
+            <option value="alta">Só alta</option>
+            <option value="">Todas (inclui baixa e informativos)</option>
+          </select>
+        </label>
+        <label class="check"><input id="alerts-justified" type="checkbox"> Mostrar justificados</label>
+      </div>
+
+      <p id="alerts-status" class="muted" role="status"></p>
+      <div class="table-wrap">
+        <table class="admin-table alerts-summary">
+          <thead id="alerts-summary-head"></thead>
+          <tbody id="alerts-summary-body"></tbody>
+        </table>
+      </div>
+      <ol id="alerts-list" class="alerts-list"></ol>
+    </section>
+
     <aside class="sidebar">
       <div class="sidebar-head">
         <h2>Aparelhos</h2>
@@ -142,9 +180,11 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-  <script src="config.js?v=145cf94"></script>
-  <script src="stops.js?v=145cf94"></script>
-  <script src="app.js?v=145cf94"></script>
-  <script src="admin.js?v=145cf94"></script>
+  <script src="config.js?v=02f9c55"></script>
+  <script src="stops.js?v=02f9c55"></script>
+  <script src="alerts.js?v=02f9c55"></script>
+  <script src="app.js?v=02f9c55"></script>
+  <script src="admin.js?v=02f9c55"></script>
+  <script src="alerts-ui.js?v=02f9c55"></script>
 </body>
 </html>

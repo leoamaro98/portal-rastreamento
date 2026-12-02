@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="logo-ruffino.svg">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
-  <link rel="stylesheet" href="styles.css?v=02f9c55">
+  <link rel="stylesheet" href="styles.css?v=26758e9">
 </head>
 <body>
   <section id="login" class="login" hidden>
@@ -37,6 +37,7 @@
       </span>
       <span class="topbar-right">
         <span id="collector-status" class="collector-status" role="status"></span>
+        <button id="visits-toggle" class="secondary admin-toggle" type="button" hidden>Visitas</button>
         <button id="alerts-toggle" class="secondary admin-toggle" type="button" hidden>Alertas</button>
         <button id="admin-toggle" class="secondary admin-toggle" type="button" hidden>Administração</button>
         <span id="user-email" class="muted"></span>
@@ -130,6 +131,58 @@
       <ol id="alerts-list" class="alerts-list"></ol>
     </section>
 
+    <section id="visits" class="admin alerts visits" hidden aria-labelledby="visits-title">
+      <div class="admin-head">
+        <h2 id="visits-title">Visitas a clientes</h2>
+        <form id="visits-period" class="alerts-period">
+          <label class="range-field">De <input id="visits-from" type="date"></label>
+          <label class="range-field">Até <input id="visits-to" type="date"></label>
+          <button id="visits-refresh" type="submit">Atualizar</button>
+        </form>
+      </div>
+      <p class="muted admin-intro">Uma visita é uma parada do celular a até 300 m de um cliente do mapa,
+        entre 7h e 20h (fora da sede e da casa do vendedor). Com duas posições ou mais no local, a visita
+        é confirmada; com uma só, é marcada como rápida (pode ter sido só passagem). Os pedidos vêm do ERP:
+        conta o pedido do cliente feito no dia da visita ou até 7 dias depois. Clientes com endereço
+        localizado só pela cidade não entram.</p>
+
+      <div class="alerts-filters">
+        <label>Vendedor <select id="visits-device"><option value="">Todos</option></select></label>
+        <label id="visits-show-wrap">Mostrar
+          <select id="visits-show">
+            <option value="">Todas as visitas</option>
+            <option value="confirmadas">Só confirmadas</option>
+            <option value="com-pedido">Com pedido em 7 dias</option>
+            <option value="sem-pedido">Sem pedido em 7 dias</option>
+            <option value="outras">Clientes de outra carteira</option>
+          </select>
+        </label>
+      </div>
+
+      <p id="visits-status" class="muted" role="status"></p>
+      <div class="table-wrap">
+        <table class="admin-table alerts-summary visits-summary">
+          <thead><tr>
+            <th>Vendedor</th>
+            <th class="num">Visitas</th>
+            <th class="num" title="Uma posição só no local">Rápidas</th>
+            <th class="num">Clientes visitados</th>
+            <th class="num">Carteira visitada</th>
+            <th class="num">Pedidos no período</th>
+            <th class="num">Pedidos com visita antes (até 7 dias)</th>
+          </tr></thead>
+          <tbody id="visits-summary-body"></tbody>
+        </table>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab" role="tab" data-tab="visitas" aria-selected="true">Visitas</button>
+        <button type="button" class="tab" role="tab" data-tab="carteira" aria-selected="false">Carteira do vendedor</button>
+      </div>
+      <ol id="visits-list" class="alerts-list"></ol>
+      <div id="visits-portfolio" hidden></div>
+    </section>
+
     <aside class="sidebar">
       <div class="sidebar-head">
         <h2>Aparelhos</h2>
@@ -180,11 +233,13 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-  <script src="config.js?v=02f9c55"></script>
-  <script src="stops.js?v=02f9c55"></script>
-  <script src="alerts.js?v=02f9c55"></script>
-  <script src="app.js?v=02f9c55"></script>
-  <script src="admin.js?v=02f9c55"></script>
-  <script src="alerts-ui.js?v=02f9c55"></script>
+  <script src="config.js?v=26758e9"></script>
+  <script src="stops.js?v=26758e9"></script>
+  <script src="alerts.js?v=26758e9"></script>
+  <script src="visits.js?v=26758e9"></script>
+  <script src="app.js?v=26758e9"></script>
+  <script src="admin.js?v=26758e9"></script>
+  <script src="alerts-ui.js?v=26758e9"></script>
+  <script src="visits-ui.js?v=26758e9"></script>
 </body>
 </html>

@@ -30,6 +30,7 @@ function alertsStatus(text, isError = false) {
 
 function openAlerts(open) {
   if (open && !$('admin').hidden) openAdmin(false);
+  if (open && !$('visits').hidden) openVisits(false);
   $('app').classList.toggle('alerts-open', open);
   $('alerts').hidden = !open;
   $('alerts-toggle').setAttribute('aria-pressed', String(open));

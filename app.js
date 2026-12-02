@@ -206,7 +206,7 @@ async function loadCustomers() {
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data, error } = await db
       .from('customers')
-      .select('erp_code, trade_name, legal_name, street, street_number, district, city, state, postal_code, sales_rep_name, last_order_on, last_sale_on, sales_12m, latitude, longitude, geocode_level')
+      .select('erp_code, trade_name, legal_name, street, street_number, district, city, state, postal_code, sales_rep_code, sales_rep_name, last_order_on, last_sale_on, sales_12m, latitude, longitude, geocode_level')
       .not('latitude', 'is', null)
       .order('erp_code')
       .range(offset, offset + PAGE_SIZE - 1);
@@ -986,6 +986,7 @@ async function startApp(session) {
   }
   state.userEmail = session.user.email.toLowerCase();
   $('alerts-toggle').hidden = false;
+  $('visits-toggle').hidden = false;
   if (access.name) $('user-email').textContent = access.name;
   $('user-email').title = session.user.email;
   $('admin-toggle').hidden = !access.admin;
@@ -1005,8 +1006,10 @@ function showLogin() {
   clearInterval(state.refreshTimer);
   $('admin-toggle').hidden = true;
   $('alerts-toggle').hidden = true;
+  $('visits-toggle').hidden = true;
   if (!$('admin').hidden) openAdmin(false);
   if (!$('alerts').hidden) openAlerts(false);
+  if (!$('visits').hidden) openVisits(false);
   $('app').hidden = true;
   $('login').hidden = false;
 }

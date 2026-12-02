@@ -360,10 +360,23 @@ function saveCustomersPref(show) {
 // Storefront glyph inside the customer pin (static markup, no ERP data).
 const STORE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h16l1.5 5a3 3 0 0 1-5 2.2 3 3 0 0 1-5 0 3 3 0 0 1-5 0A3 3 0 0 1 2.5 9L4 4Zm1 9.4V20h5v-4h4v4h5v-6.6a5 5 0 0 1-3.5-.4 5 5 0 0 1-5 0 5 5 0 0 1-5 .4Z"/></svg>';
 
-const customerIcons = {
-  precise: L.divIcon({ className: 'customer-pin', html: STORE_SVG, iconSize: [26, 26], iconAnchor: [13, 13] }),
-  approx: L.divIcon({ className: 'customer-pin approx', html: STORE_SVG, iconSize: [26, 26], iconAnchor: [13, 13] }),
-};
+// Blue = invoiced sale in the last 12 months; orange = active (recent order) but no sale
+// invoiced in that period (client's request, 03/12/2026). Light and dashed = the position
+// is only approximate.
+const customerIcons = {};
+for (const sold of [true, false]) {
+  for (const precise of [true, false]) {
+    const className = ['customer-pin', sold ? '' : 'no-sale', precise ? '' : 'approx'].filter(Boolean).join(' ');
+    customerIcons[`${sold}-${precise}`] = L.divIcon({ className, html: STORE_SVG, iconSize: [26, 26], iconAnchor: [13, 13] });
+  }
+}
+
+// Same window as the import: the last sale invoice is on or after this day a year ago.
+function soldInLast12Months(c) {
+  if (!c.last_sale_on) return false;
+  const [y, m, d] = today().split('-');
+  return c.last_sale_on >= `${Number(y) - 1}-${m}-${d}`;
+}
 
 // Nearby customers merge into a numbered bubble when zoomed out; from street level
 // (zoom 14) every customer is its own pin.
@@ -404,11 +417,14 @@ async function showCustomers() {
     return; // the tracking itself keeps working without the customers layer
   }
   state.customersLayer.clearLayers();
+  let withSale = 0;
   const markers = customers.map((c) => {
     const precise = c.geocode_level === 'numero' || c.geocode_level === 'rua';
+    const sold = soldInLast12Months(c);
+    if (sold) withSale += 1;
     return L.marker([c.latitude, c.longitude], {
       pane: 'customers',
-      icon: precise ? customerIcons.precise : customerIcons.approx,
+      icon: customerIcons[`${sold}-${precise}`],
       title: c.trade_name || c.erp_code,
     })
       // An element, not a string: Leaflet puts strings in as HTML, and names come from the ERP.
@@ -419,7 +435,9 @@ async function showCustomers() {
   state.customersControl.removeLayer(state.customersLayer);
   if (!customers.length) return;
   state.customersControl.addOverlay(state.customersLayer,
-    `<span class="customers-swatch"></span>Clientes ativos (${customers.length})`);
+    `Clientes ativos (${customers.length})`
+    + `<span class="customers-legend"><span class="customers-swatch"></span>com venda 12 meses (${withSale})</span>`
+    + `<span class="customers-legend"><span class="customers-swatch no-sale"></span>sem venda 12 meses (${customers.length - withSale})</span>`);
   if (readCustomersPref()) state.customersLayer.addTo(state.map);
 }
 

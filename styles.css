@@ -450,3 +450,7 @@ input:read-only { background: var(--bg); color: var(--muted); }
 }
 .customer-tooltip { line-height: 1.4; }
 .customer-tooltip strong { display: block; }
+.customers-legend { display: block; margin: 3px 0 0 20px; color: #4a5560; font-size: 12px; }
+.customers-swatch.no-sale { background: #e8590c; box-shadow: 0 0 0 1px #e8590c; }
+.customer-pin.no-sale { background: #e8590c; }
+.customer-pin.no-sale.approx { background: #fde6d6; color: #e8590c; border-color: #e8590c; }

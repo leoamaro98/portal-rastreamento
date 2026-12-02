@@ -300,7 +300,6 @@ function popupContent(d, p, label) {
 
 // ---------- customers ----------
 
-const CUSTOMER_COLOR = '#2f5fb3';
 const CUSTOMERS_PREF = 'portal.showCustomers';
 // How close the pin is to the real address; OpenStreetMap rarely has building numbers in
 // Brazil, so "rua" is the usual case and is drawn as precise.
@@ -340,10 +339,39 @@ function saveCustomersPref(show) {
   try { localStorage.setItem(CUSTOMERS_PREF, show ? 'on' : 'off'); } catch { /* private mode */ }
 }
 
+// Storefront glyph inside the customer pin (static markup, no ERP data).
+const STORE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h16l1.5 5a3 3 0 0 1-5 2.2 3 3 0 0 1-5 0 3 3 0 0 1-5 0A3 3 0 0 1 2.5 9L4 4Zm1 9.4V20h5v-4h4v4h5v-6.6a5 5 0 0 1-3.5-.4 5 5 0 0 1-5 0 5 5 0 0 1-5 .4Z"/></svg>';
+
+const customerIcons = {
+  precise: L.divIcon({ className: 'customer-pin', html: STORE_SVG, iconSize: [26, 26], iconAnchor: [13, 13] }),
+  approx: L.divIcon({ className: 'customer-pin approx', html: STORE_SVG, iconSize: [26, 26], iconAnchor: [13, 13] }),
+};
+
+// Nearby customers merge into a numbered bubble when zoomed out; from street level
+// (zoom 14) every customer is its own pin.
+function customerCluster(cluster) {
+  const n = cluster.getChildCount();
+  const size = n < 10 ? 34 : n < 100 ? 40 : 48;
+  return L.divIcon({
+    className: 'customer-cluster',
+    html: `<span>${n}</span>`,
+    iconSize: [size, size],
+  });
+}
+
 function setupCustomersLayer() {
-  // Canvas draws ~1000 small circles without one DOM node each.
-  state.customersLayer = L.layerGroup();
-  state.customersRenderer = L.canvas({ padding: 0.5 });
+  // Own pane between paths (400) and the salespeople's markers (600): customers never
+  // cover where a person was.
+  state.map.createPane('customers').style.zIndex = 550;
+  state.customersLayer = L.markerClusterGroup({
+    clusterPane: 'customers',
+    iconCreateFunction: customerCluster,
+    disableClusteringAtZoom: 14,
+    maxClusterRadius: 50,
+    showCoverageOnHover: false,
+    spiderfyOnMaxZoom: false,
+    chunkedLoading: true,
+  });
   state.customersControl = L.control.layers(null, null, { collapsed: false, position: 'topright' }).addTo(state.map);
   state.map.on('overlayadd', (e) => { if (e.layer === state.customersLayer) saveCustomersPref(true); });
   state.map.on('overlayremove', (e) => { if (e.layer === state.customersLayer) saveCustomersPref(false); });
@@ -358,21 +386,18 @@ async function showCustomers() {
     return; // the tracking itself keeps working without the customers layer
   }
   state.customersLayer.clearLayers();
-  for (const c of customers) {
+  const markers = customers.map((c) => {
     const precise = c.geocode_level === 'numero' || c.geocode_level === 'rua';
-    L.circleMarker([c.latitude, c.longitude], {
-      renderer: state.customersRenderer,
-      radius: 5,
-      color: '#ffffff',
-      weight: 1,
-      fillColor: CUSTOMER_COLOR,
-      fillOpacity: precise ? 0.9 : 0.4,
+    return L.marker([c.latitude, c.longitude], {
+      pane: 'customers',
+      icon: precise ? customerIcons.precise : customerIcons.approx,
+      title: c.trade_name || c.erp_code,
     })
       // An element, not a string: Leaflet puts strings in as HTML, and names come from the ERP.
-      .bindTooltip(el('span', {}, c.trade_name || c.erp_code), { direction: 'top', offset: [0, -4] })
-      .bindPopup(() => customerPopup(c))
-      .addTo(state.customersLayer);
-  }
+      .bindTooltip(el('span', {}, c.trade_name || c.erp_code), { direction: 'top', offset: [0, -12] })
+      .bindPopup(() => customerPopup(c));
+  });
+  state.customersLayer.addLayers(markers);
   state.customersControl.removeLayer(state.customersLayer);
   if (!customers.length) return;
   state.customersControl.addOverlay(state.customersLayer,

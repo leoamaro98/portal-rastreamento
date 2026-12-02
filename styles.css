@@ -425,3 +425,26 @@ input:read-only { background: var(--bg); color: var(--muted); }
   border-radius: 50%; background: #2f5fb3; border: 1px solid #fff; box-shadow: 0 0 0 1px #2f5fb3;
   vertical-align: -1px;
 }
+
+/* Customer pins: storefront in a blue square; light and dashed when the position is
+   only approximate (postal code or city centre). */
+.customer-pin {
+  display: grid; place-items: center;
+  background: #2f5fb3; color: #fff;
+  border: 2px solid #fff; border-radius: 7px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.customer-pin svg { width: 16px; height: 16px; }
+.customer-pin.approx {
+  background: #dbe4f5; color: #2f5fb3; border: 2px dashed #2f5fb3; box-shadow: none;
+}
+.customer-cluster {
+  display: grid; place-items: center;
+  background: rgba(47, 95, 179, 0.25); border-radius: 50%;
+}
+.customer-cluster span {
+  display: grid; place-items: center;
+  width: calc(100% - 8px); height: calc(100% - 8px);
+  background: #2f5fb3; color: #fff; border-radius: 50%;
+  font: 600 13px/1 system-ui, sans-serif; border: 2px solid #fff;
+}

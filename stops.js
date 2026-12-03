@@ -73,6 +73,29 @@
   // that went out and back over more than 1 h did it at 10 km/h or less.
   const OUTLIER_MAX_SPEED_KMH = 40;
 
+  // Second rule, for a phone parked for the night (02/12/2026, client's choice): when the
+  // two fixes before and the two after all sit together, a lone fix this far away is a
+  // misreading even under 1 km. In Nov/2026 such hops were 0.3–2 km in random directions
+  // around homes and hotels (Ricardo, at home on Sunday 08/11: four "trips" of 0.4–0.6 km).
+  // Only at night: by day a short walk to the corner is possible, so those stay visible.
+  const PARKED_MIN_JUMP_M = 300;
+  const PARKED_RADIUS_M = 250;
+  // 21:00–05:59 in Brasília time (UTC−3, no daylight saving since 2019).
+  function isNight(p) {
+    const hour = (new Date(p.fix_time).getUTCHours() + 21) % 24;
+    return hour >= 21 || hour < 6;
+  }
+
+  function parkedNightHop(positions, i) {
+    const before = [positions[i - 2], positions[i - 1]];
+    const after = [positions[i + 1], positions[i + 2]];
+    const p = positions[i];
+    if (!before[0] || !after[1] || !isNight(p)) return false;
+    const around = [...before, ...after];
+    const parked = around.every((x) => around.every((y) => distanceM(x, y) <= PARKED_RADIUS_M));
+    return parked && around.every((x) => distanceM(x, p) >= PARKED_MIN_JUMP_M);
+  }
+
   function speedKmh(a, b) {
     const hours = (new Date(b.fix_time) - new Date(a.fix_time)) / 3600e3;
     return hours > 0 ? distanceM(a, b) / 1000 / hours : Infinity;
@@ -96,6 +119,7 @@
         outlier = outAndBack && (
           new Date(next.fix_time) - new Date(prev.fix_time) <= OUTLIER_MAX_SPAN_MS
           || Math.max(speedKmh(prev, p), speedKmh(p, next)) > OUTLIER_MAX_SPEED_KMH);
+        outlier = outlier || parkedNightHop(positions, i);
       }
       (outlier ? outliers : kept).push(p);
     });

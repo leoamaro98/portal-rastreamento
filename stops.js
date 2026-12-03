@@ -77,7 +77,9 @@
   // two fixes before and the two after all sit together, a lone fix this far away is a
   // misreading even under 1 km. In Nov/2026 such hops were 0.3–2 km in random directions
   // around homes and hotels (Ricardo, at home on Sunday 08/11: four "trips" of 0.4–0.6 km).
-  // Only at night: by day a short walk to the corner is possible, so those stay visible.
+  // Only at night: by day a short walk to the corner is possible, so those are kept on
+  // screen as "doubtful" (02/12/2026): drawn and noted at the stop, but they neither
+  // split the stop nor become a passage nor add km.
   const PARKED_MIN_JUMP_M = 300;
   const PARKED_RADIUS_M = 250;
   // 21:00–05:59 in Brasília time (UTC−3, no daylight saving since 2019).
@@ -86,11 +88,11 @@
     return hour >= 21 || hour < 6;
   }
 
-  function parkedNightHop(positions, i) {
+  function parkedHop(positions, i) {
     const before = [positions[i - 2], positions[i - 1]];
     const after = [positions[i + 1], positions[i + 2]];
     const p = positions[i];
-    if (!before[0] || !after[1] || !isNight(p)) return false;
+    if (!before[0] || !after[1]) return false;
     const around = [...before, ...after];
     const parked = around.every((x) => around.every((y) => distanceM(x, y) <= PARKED_RADIUS_M));
     return parked && around.every((x) => distanceM(x, p) >= PARKED_MIN_JUMP_M);
@@ -103,10 +105,12 @@
 
   // positions: ordered by fix_time, the whole period (a misreading at 23:59 is judged
   // against the fix after midnight). Each fix is judged against the original
-  // neighbours. Returns { kept, outliers }, both in the original order.
+  // neighbours. Returns { kept, outliers, doubtful }, all in the original order; kept is
+  // what stops, km, alerts and visits are built from.
   function splitOutliers(positions) {
     const kept = [];
     const outliers = [];
+    const doubtful = [];
     positions.forEach((p, i) => {
       const prev = positions[i - 1];
       const next = positions[i + 1];
@@ -119,11 +123,14 @@
         outlier = outAndBack && (
           new Date(next.fix_time) - new Date(prev.fix_time) <= OUTLIER_MAX_SPAN_MS
           || Math.max(speedKmh(prev, p), speedKmh(p, next)) > OUTLIER_MAX_SPEED_KMH);
-        outlier = outlier || parkedNightHop(positions, i);
+        if (!outlier && parkedHop(positions, i)) {
+          if (isNight(p)) outlier = true;
+          else { doubtful.push(p); return; }
+        }
       }
       (outlier ? outliers : kept).push(p);
     });
-    return { kept, outliers };
+    return { kept, outliers, doubtful };
   }
 
   const api = {

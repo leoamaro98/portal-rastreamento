@@ -311,6 +311,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .stop.active .stop-time { color: var(--accent); }
 .stop-what, .stop-where { display: block; font-size: 12px; color: var(--muted); }
 .stop-where { margin-top: 2px; }
+/* A doubtful fix inside a stop: amber dashed, like its dot on the map. */
+.stop-doubt {
+  display: block; margin-top: 4px; padding: 2px 6px; width: fit-content;
+  font-size: 12px; color: #8a5a06; background: #fff8e6;
+  border: 1px dashed #d9a441; border-radius: 4px;
+}
 .timeline-end { padding: 6px 8px 0 44px; font-size: 12px; color: var(--muted); }
 /* Day headers when the timeline spans several days. More room above than below. */
 .timeline-day {

@@ -597,7 +597,9 @@ async function drawDay(d, { keepView = false } = {}) {
 
   // Indoor misreadings ("hotel → 16 km away → hotel") are left out of the timeline, the
   // stops and the km; they stay in the database and can be shown on request.
-  const { kept, outliers } = window.Stops.splitOutliers(positions);
+  // Daytime hops while parked are "doubtful": left out of the stops too, but always drawn
+  // and noted at the stop they interrupted.
+  const { kept, outliers, doubtful } = window.Stops.splitOutliers(positions);
 
   // Stops are built per day: a phone left in the same place overnight is two days at
   // that place, not one 20-hour stop.
@@ -605,6 +607,7 @@ async function drawDay(d, { keepView = false } = {}) {
   for (const p of kept) byDay.get(dayFmt.format(new Date(p.fix_time)))?.push(p);
   const days = [...byDay].map(([day, list]) => ({ day, stops: window.Stops.buildStops(list) }));
   const stops = days.flatMap((x) => x.stops);
+  attachDoubtful(stops, doubtful);
 
   const keepActive = keepView && state.activeStop !== null && state.activeStop < stops.length - 1
     ? state.activeStop
@@ -612,6 +615,7 @@ async function drawDay(d, { keepView = false } = {}) {
   renderTimeline(d, days);
   drawStopsOnMap(d, days);
   selectStop(keepActive, { pan: false });
+  drawDoubtful(d, doubtful);
   if (state.showOutliers) drawOutliers(d, outliers);
   if (!keepView) fit(stops.map((s) => [s.latitude, s.longitude]));
   if (!keepView && state.focusAt) focusTime(stops, state.focusAt);
@@ -659,6 +663,46 @@ function drawOutliers(d, outliers) {
       .bindPopup(() => popupContent(d, p, 'Posição imprecisa (provável erro de leitura)'))
       .addTo(state.layer);
   }
+}
+
+// Each doubtful fix goes to the stop that covers its time (or the closest one).
+function attachDoubtful(stops, doubtful) {
+  for (const p of doubtful) {
+    const t = new Date(p.fix_time).getTime();
+    let best = null;
+    let bestGap = Infinity;
+    for (const s of stops) {
+      const from = new Date(s.from).getTime();
+      const to = new Date(s.to).getTime();
+      const gap = t < from ? from - t : t > to ? t - to : 0;
+      if (gap < bestGap) { best = s; bestGap = gap; }
+    }
+    if (best) (best.doubtful ||= []).push(p);
+  }
+}
+
+// Doubtful fixes are always on the map, dashed amber, so nothing is hidden by day; they
+// carry no number because they are not a place the timeline claims the person went.
+function drawDoubtful(d, doubtful) {
+  for (const p of doubtful) {
+    L.circleMarker([p.latitude, p.longitude], {
+      radius: 6, color: '#b7791f', weight: 2, fillColor: '#fff8e6', fillOpacity: 1, dashArray: '3 2',
+    })
+      .bindTooltip(`Duvidosa · ${timeFmt.format(new Date(p.fix_time))}`, { direction: 'top' })
+      .bindPopup(() => popupContent(d, p, 'Posição duvidosa (provável erro de GPS)'))
+      .addTo(state.layer);
+  }
+}
+
+function doubtfulNote(stop) {
+  const list = stop.doubtful || [];
+  if (!list.length) return null;
+  const parts = list.map((p) => `${kmLabel(window.Stops.distanceM(stop, p))} às ${timeFmt.format(new Date(p.fix_time))}`);
+  const head = list.length === 1 ? '1 posição duvidosa' : `${list.length} posições duvidosas`;
+  return el('span', {
+    className: 'stop-doubt',
+    title: 'Com o celular parado, uma única posição saltou para longe e voltou: provável erro de GPS. Não conta como passagem nem nos km.',
+  }, `${head}: ${parts.join(', ')} · provável erro de GPS`);
 }
 
 function renderOutliersToggle(count) {
@@ -729,7 +773,8 @@ function renderTimeline(d, days) {
         el('span', {},
           el('span', { className: 'stop-time' }, time),
           el('span', { className: 'stop-what' }, what),
-          where),
+          where,
+          doubtfulNote(stop)),
       );
       button.addEventListener('click', () => selectStop(index, { pan: true }));
       list.append(el('li', {}, button));

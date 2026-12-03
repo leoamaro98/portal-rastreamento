@@ -33,7 +33,7 @@ const state = {
   focusAt: null,       // instant to highlight after the next day draw (from an alert)
   userEmail: null,
   customersLayer: null, // ERP customers; stays on the map while people are browsed
-  customersControl: null,
+  customersButton: null,
 };
 
 // ---------- formatting ----------
@@ -339,7 +339,9 @@ function popupContent(d, p, label) {
 
 // ---------- customers ----------
 
-const CUSTOMERS_PREF = 'portal.showCustomers';
+// New key on 02/12/2026: the old one was saved as "on" by every page load, and the
+// layer now starts off.
+const CUSTOMERS_PREF = 'portal.customersOn';
 // How close the pin is to the real address; OpenStreetMap rarely has building numbers in
 // Brazil, so "rua" is the usual case and is drawn as precise.
 const CUSTOMER_LEVEL = {
@@ -380,8 +382,10 @@ function customerPopup(c) {
   );
 }
 
+// Off unless the person turned it on: a thousand pins crowd the map (client's request,
+// 02/12/2026), so customers show only on demand.
 function readCustomersPref() {
-  try { return localStorage.getItem(CUSTOMERS_PREF) !== 'off'; } catch { return true; }
+  try { return localStorage.getItem(CUSTOMERS_PREF) === 'on'; } catch { return false; }
 }
 
 function saveCustomersPref(show) {
@@ -424,9 +428,31 @@ function setupCustomersLayer() {
     spiderfyOnMaxZoom: false,
     chunkedLoading: true,
   });
-  state.customersControl = L.control.layers(null, null, { collapsed: false, position: 'topright' }).addTo(state.map);
-  state.map.on('overlayadd', (e) => { if (e.layer === state.customersLayer) saveCustomersPref(true); });
-  state.map.on('overlayremove', (e) => { if (e.layer === state.customersLayer) saveCustomersPref(false); });
+  // A single on/off button on the map instead of Leaflet's layers checkbox.
+  const CustomersButton = L.Control.extend({
+    options: { position: 'topright' },
+    onAdd() {
+      const btn = L.DomUtil.create('button', 'customers-toggle');
+      btn.type = 'button';
+      btn.hidden = true; // until the customers are loaded
+      btn.setAttribute('aria-pressed', 'false');
+      btn.innerHTML = `${STORE_SVG}<span class="customers-toggle-label">Clientes</span><span class="customers-toggle-count"></span>`;
+      L.DomEvent.disableClickPropagation(btn);
+      L.DomEvent.on(btn, 'click', () => setCustomersVisible(!state.map.hasLayer(state.customersLayer)));
+      return btn;
+    },
+  });
+  state.customersButton = new CustomersButton().addTo(state.map).getContainer();
+}
+
+// remember=false: shown for one look (a visit opened on the map), not as a preference.
+function setCustomersVisible(show, remember = true) {
+  if (show) state.customersLayer.addTo(state.map);
+  else state.customersLayer.remove();
+  const btn = state.customersButton;
+  btn.setAttribute('aria-pressed', String(show));
+  btn.title = show ? 'Esconder os clientes do mapa' : 'Mostrar os clientes ativos no mapa';
+  if (remember) saveCustomersPref(show);
 }
 
 async function showCustomers() {
@@ -450,11 +476,11 @@ async function showCustomers() {
       .bindPopup(() => customerPopup(c));
   });
   state.customersLayer.addLayers(markers);
-  state.customersControl.removeLayer(state.customersLayer);
+  const btn = state.customersButton;
+  btn.hidden = !customers.length;
   if (!customers.length) return;
-  state.customersControl.addOverlay(state.customersLayer,
-    `Clientes ativos (${customers.length})`);
-  if (readCustomersPref()) state.customersLayer.addTo(state.map);
+  btn.querySelector('.customers-toggle-count').textContent = customers.length;
+  setCustomersVisible(readCustomersPref());
 }
 
 function clearMap() {

@@ -324,6 +324,8 @@ async function showVisitOnMap(v) {
   $('day').value = v.day;
   $('day-to').value = v.day;
   state.focusAt = v.from;
+  // The visit is about a customer: show them even when the layer is off.
+  if (state.customersButton && !state.customersButton.hidden) setCustomersVisible(true, false);
   await selectDevice(v.deviceId);
 }
 

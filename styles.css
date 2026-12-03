@@ -57,7 +57,7 @@ button {
 }
 button:disabled { cursor: default; }
 /* Only the solid primary buttons darken; every other button kind styles its own hover. */
-button:not(.link-button):not(.secondary):not(.device):not(.nav-item):not(.tab):not(.stop):not(.step-button):hover:not(:disabled) { background: var(--accent-hover); }
+button:not(.link-button):not(.secondary):not(.device):not(.nav-item):not(.tab):not(.stop):not(.step-button):not(.customers-toggle):hover:not(:disabled) { background: var(--accent-hover); }
 .link-button { background: none; color: var(--accent); padding: 0; font-weight: 500; }
 .link-button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .secondary { background: var(--surface); color: var(--accent); border: 1px solid var(--accent); }
@@ -497,14 +497,6 @@ input:read-only { background: var(--bg); color: var(--muted); }
   .timeline { border-right: 0; border-bottom: 1px solid var(--border); }
 }
 
-/* Customers layer toggle (Leaflet layers control). */
-.leaflet-control-layers-expanded { padding: 6px 10px; font-size: 13px; }
-.customers-swatch {
-  display: inline-block; width: 10px; height: 10px; margin: 0 6px 0 2px;
-  border-radius: 50%; background: var(--customer); border: 1px solid #fff; box-shadow: 0 0 0 1px var(--customer);
-  vertical-align: -1px;
-}
-
 /* Customer pins: storefront in a blue square; light and dashed when the position is
    only approximate (postal code or city centre). */
 .customer-pin {
@@ -529,8 +521,6 @@ input:read-only { background: var(--bg); color: var(--muted); }
 }
 .customer-tooltip { line-height: 1.4; }
 .customer-tooltip strong { display: block; }
-.customers-legend { display: block; margin: 3px 0 0 20px; color: #4a5560; font-size: 12px; }
-.customers-swatch.no-sale { background: #e8590c; box-shadow: 0 0 0 1px #e8590c; }
 .customer-pin.no-sale { background: #e8590c; }
 .customer-pin.no-sale.approx { background: #fde6d6; color: #e8590c; border-color: #e8590c; }
 
@@ -644,4 +634,36 @@ input:read-only { background: var(--bg); color: var(--muted); }
   .nav-item { flex: 1; padding: 6px 10px; }
   .collector-status { font-size: 12px; padding: 3px 8px; }
   .admin { padding-top: 20px; }
+}
+
+/* Customers on/off: a map button that reads as pressed (blue) while they are shown. */
+.leaflet-top.leaflet-right .customers-toggle {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 12px 7px 10px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: var(--shadow-md);
+  font-size: 14px; font-weight: 600;
+}
+.customers-toggle[hidden] { display: none; }
+.customers-toggle svg { width: 18px; height: 18px; color: var(--customer); }
+.customers-toggle-count {
+  min-width: 2.2em; padding: 1px 7px; border-radius: 999px;
+  background: var(--bg); color: var(--muted); font-size: 12px; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.customers-toggle:hover { border-color: #c3c9d0; background: var(--bg-soft); }
+.leaflet-top.leaflet-right .customers-toggle[aria-pressed="true"] {
+  background: var(--customer); border-color: var(--customer); color: #fff;
+}
+.customers-toggle[aria-pressed="true"] svg { color: #fff; }
+.customers-toggle[aria-pressed="true"] .customers-toggle-count { background: rgba(255, 255, 255, 0.2); color: #fff; }
+
+/* Mid-width screens (laptops, tablets): keep the header on one row. */
+.collector-status, .user-name { white-space: nowrap; }
+@media (max-width: 1100px) and (min-width: 761px) {
+  .brand strong, .user-name { display: none; }
+  .topbar { gap: 16px; }
+  .topbar-right, .user-box { gap: 12px; }
+  .user-box { padding-left: 12px; }
 }

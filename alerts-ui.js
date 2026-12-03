@@ -33,8 +33,7 @@ function openAlerts(open) {
   if (open && !$('visits').hidden) openVisits(false);
   $('app').classList.toggle('alerts-open', open);
   $('alerts').hidden = !open;
-  $('alerts-toggle').setAttribute('aria-pressed', String(open));
-  $('alerts-toggle').textContent = open ? 'Voltar ao mapa' : 'Alertas';
+  syncNav();
   if (open) {
     if (!$('alerts-to').value) {
       $('alerts-to').value = today();
@@ -305,7 +304,7 @@ async function showAlertOnMap(a) {
   await selectDevice(a.deviceId);
 }
 
-$('alerts-toggle').addEventListener('click', () => openAlerts($('alerts').hidden));
+$('alerts-toggle').addEventListener('click', () => { if ($('alerts').hidden) openAlerts(true); });
 $('alerts-period').addEventListener('submit', (e) => {
   e.preventDefault();
   loadAlerts();

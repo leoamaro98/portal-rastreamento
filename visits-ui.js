@@ -30,8 +30,7 @@ function openVisits(open) {
   if (open && !$('alerts').hidden) openAlerts(false);
   $('app').classList.toggle('visits-open', open);
   $('visits').hidden = !open;
-  $('visits-toggle').setAttribute('aria-pressed', String(open));
-  $('visits-toggle').textContent = open ? 'Voltar ao mapa' : 'Visitas';
+  syncNav();
   if (open) {
     if (!$('visits-to').value) {
       $('visits-to').value = today();
@@ -328,7 +327,7 @@ async function showVisitOnMap(v) {
   await selectDevice(v.deviceId);
 }
 
-$('visits-toggle').addEventListener('click', () => openVisits($('visits').hidden));
+$('visits-toggle').addEventListener('click', () => { if ($('visits').hidden) openVisits(true); });
 $('visits-period').addEventListener('submit', (e) => {
   e.preventDefault();
   loadVisits();

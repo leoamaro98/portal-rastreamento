@@ -23,8 +23,7 @@ function openAdmin(open) {
   if (open && !$('visits').hidden) openVisits(false);
   $('app').classList.toggle('admin-open', open);
   $('admin').hidden = !open;
-  $('admin-toggle').setAttribute('aria-pressed', String(open));
-  $('admin-toggle').textContent = open ? 'Voltar ao mapa' : 'Administração';
+  syncNav();
   if (open) loadAdmin();
   else setTimeout(() => state.map && state.map.invalidateSize(), 0);
 }
@@ -182,7 +181,7 @@ async function setActive(user, active) {
   loadAdmin();
 }
 
-$('admin-toggle').addEventListener('click', () => openAdmin($('admin').hidden));
+$('admin-toggle').addEventListener('click', () => { if ($('admin').hidden) openAdmin(true); });
 $('user-add').addEventListener('click', () => openUserForm());
 $('user-cancel').addEventListener('click', closeUserForm);
 $('user-form').addEventListener('submit', saveUser);

@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="logo-ruffino.svg">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
-  <link rel="stylesheet" href="styles.css?v=117ae1b">
+  <link rel="stylesheet" href="styles.css?v=935759a">
 </head>
 <body>
   <section id="login" class="login" hidden>
@@ -35,13 +35,18 @@
         <img class="brand-logo" src="logo-ruffino.svg" alt="Ruffino Acabamentos">
         <strong>Portal de Rastreamento</strong>
       </span>
+      <nav class="nav" aria-label="Telas do portal">
+        <button id="map-toggle" class="nav-item" data-screen="map" type="button" aria-current="page" hidden>Mapa</button>
+        <button id="visits-toggle" class="nav-item" data-screen="visits" type="button" hidden>Visitas</button>
+        <button id="alerts-toggle" class="nav-item" data-screen="alerts" type="button" hidden>Alertas</button>
+        <button id="admin-toggle" class="nav-item" data-screen="admin" type="button" hidden>Administração</button>
+      </nav>
       <span class="topbar-right">
         <span id="collector-status" class="collector-status" role="status"></span>
-        <button id="visits-toggle" class="secondary admin-toggle" type="button" hidden>Visitas</button>
-        <button id="alerts-toggle" class="secondary admin-toggle" type="button" hidden>Alertas</button>
-        <button id="admin-toggle" class="secondary admin-toggle" type="button" hidden>Administração</button>
-        <span id="user-email" class="muted"></span>
-        <button id="logout" class="link-button" type="button">Sair</button>
+        <span class="user-box">
+          <span id="user-email" class="user-name"></span>
+          <button id="logout" class="link-button" type="button">Sair</button>
+        </span>
       </span>
     </header>
 
@@ -50,8 +55,11 @@
         <h2 id="admin-title">Usuários com acesso</h2>
         <button id="user-add" type="button">Adicionar usuário</button>
       </div>
-      <p class="muted admin-intro">Só quem está cadastrado e ativo entra no portal, com a conta Microsoft da Ruffino.
+      <details class="explainer">
+        <summary>Quem tem acesso</summary>
+        <p>Só quem está cadastrado e ativo entra no portal, com a conta Microsoft da Ruffino.
         Administradores também gerenciam esta lista.</p>
+      </details>
 
       <form id="user-form" class="user-form" hidden novalidate>
         <h3 id="user-form-title">Adicionar usuário</h3>
@@ -103,10 +111,13 @@
           <button id="alerts-refresh" type="submit">Atualizar</button>
         </form>
       </div>
-      <p class="muted admin-intro">Horário comercial: segunda a sexta, 8h–12h e 13h30–18h, sem feriados.
+      <details class="explainer">
+        <summary>Como os alertas são calculados</summary>
+        <p>Horário comercial: segunda a sexta, 8h–12h e 13h30–18h, sem feriados.
         A casa de cada vendedor é o lugar onde o celular passa a maioria das noites (identificada
         automaticamente). Paradas na sede não geram alerta. Os alertas são calculados a partir das
         posições: nada é apagado, e cada um pode ser justificado.</p>
+      </details>
 
       <div class="alerts-filters">
         <label>Vendedor <select id="alerts-device"><option value="">Todos</option></select></label>
@@ -140,11 +151,14 @@
           <button id="visits-refresh" type="submit">Atualizar</button>
         </form>
       </div>
-      <p class="muted admin-intro">Uma visita é uma parada do celular a até 300 m de um cliente do mapa,
+      <details class="explainer">
+        <summary>Como as visitas são calculadas</summary>
+        <p>Uma visita é uma parada do celular a até 300 m de um cliente do mapa,
         entre 7h e 20h (fora da sede e da casa do vendedor). Com duas posições ou mais no local, a visita
         é confirmada; com uma só, é marcada como rápida (pode ter sido só passagem). Os pedidos vêm do ERP:
         conta o pedido do cliente feito no dia da visita ou até 7 dias depois. Clientes com endereço
         localizado só pela cidade não entram.</p>
+      </details>
 
       <div class="alerts-filters">
         <label>Vendedor <select id="visits-device"><option value="">Todos</option></select></label>
@@ -232,13 +246,13 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
-  <script src="config.js?v=117ae1b"></script>
-  <script src="stops.js?v=117ae1b"></script>
-  <script src="alerts.js?v=117ae1b"></script>
-  <script src="visits.js?v=117ae1b"></script>
-  <script src="app.js?v=117ae1b"></script>
-  <script src="admin.js?v=117ae1b"></script>
-  <script src="alerts-ui.js?v=117ae1b"></script>
-  <script src="visits-ui.js?v=117ae1b"></script>
+  <script src="config.js?v=935759a"></script>
+  <script src="stops.js?v=935759a"></script>
+  <script src="alerts.js?v=935759a"></script>
+  <script src="visits.js?v=935759a"></script>
+  <script src="app.js?v=935759a"></script>
+  <script src="admin.js?v=935759a"></script>
+  <script src="alerts-ui.js?v=935759a"></script>
+  <script src="visits-ui.js?v=935759a"></script>
 </body>
 </html>

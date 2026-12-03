@@ -110,8 +110,45 @@ function deviceStatus(d) {
 
 // collaborator is a manual override in the database; normally the name comes from the
 // device's tag in the MDM.
+// The MDM tags come as "Alex Silva - VENDAS", "Diego - vendas", "RICARDO MARCOS - VENDAS":
+// every phone is a salesperson's, so the department suffix is dropped and all-caps names
+// are shown in title case, for one consistent list.
+function tidyName(name) {
+  const base = name.replace(/\s*[-–]\s*vendas\s*$/i, '').trim() || name;
+  if (base !== base.toUpperCase()) return base;
+  return base.toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, sp, ch) => sp + ch.toUpperCase());
+}
+
 function deviceName(d) {
-  return d.collaborator || d.mdm_tags || d.model || `Aparelho ${d.id}`;
+  if (d.collaborator) return d.collaborator;
+  return d.mdm_tags ? tidyName(d.mdm_tags) : d.model || `Aparelho ${d.id}`;
+}
+
+function initials(name) {
+  const words = name.split(/\s+/).filter((w) => /\p{L}/u.test(w));
+  return ((words[0]?.[0] || '') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase() || '?';
+}
+
+// Salespeople on the overview map: a round badge with initials, coloured by situation,
+// so they never read as the (blue, square) customer pins.
+function deviceIcon(d) {
+  const kind = deviceStatus(d).kind;
+  return L.divIcon({
+    className: `device-pin ${kind}`,
+    html: `<span>${initials(deviceName(d))}</span>`,
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+    popupAnchor: [0, -16],
+  });
+}
+
+// The top navigation: which screen is in front (the map when none of the others is).
+function syncNav() {
+  const open = ['visits', 'alerts', 'admin'].find((id) => !$(id).hidden) || 'map';
+  for (const b of document.querySelectorAll('.nav-item')) {
+    if (b.dataset.screen === open) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  }
 }
 
 function el(tag, attrs = {}, ...children) {
@@ -461,7 +498,7 @@ function showAll() {
     if (!d.latest) continue;
     const ll = [d.latest.latitude, d.latest.longitude];
     points.push(ll);
-    L.marker(ll, { title: deviceName(d) })
+    L.marker(ll, { title: deviceName(d), icon: deviceIcon(d), riseOnHover: true })
       .bindPopup(() => popupContent(d, d.latest, 'Última posição'))
       .on('click', () => selectDevice(d.id))
       .addTo(state.layer);
@@ -964,6 +1001,7 @@ async function startApp(session) {
   state.userEmail = session.user.email.toLowerCase();
   $('alerts-toggle').hidden = false;
   $('visits-toggle').hidden = false;
+  $('map-toggle').hidden = false;
   if (access.name) $('user-email').textContent = access.name;
   $('user-email').title = session.user.email;
   $('admin-toggle').hidden = !access.admin;
@@ -984,6 +1022,7 @@ function showLogin() {
   $('admin-toggle').hidden = true;
   $('alerts-toggle').hidden = true;
   $('visits-toggle').hidden = true;
+  $('map-toggle').hidden = true;
   if (!$('admin').hidden) openAdmin(false);
   if (!$('alerts').hidden) openAlerts(false);
   if (!$('visits').hidden) openVisits(false);
@@ -1040,6 +1079,11 @@ $('day-prev').addEventListener('click', () => shiftDay(-1));
 $('day-next').addEventListener('click', () => shiftDay(1));
 $('day-today').addEventListener('click', goToToday);
 $('outliers-toggle').addEventListener('click', toggleOutliers);
+$('map-toggle').addEventListener('click', () => {
+  if (!$('admin').hidden) openAdmin(false);
+  if (!$('alerts').hidden) openAlerts(false);
+  if (!$('visits').hidden) openVisits(false);
+});
 
 // Auth fires for the initial session, every token refresh and when the tab regains
 // focus; the portal starts once per signed-in user, so a visit is logged once and the
